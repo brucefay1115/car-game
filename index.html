@@ -28,7 +28,6 @@
             width: 100%;
             height: 100%;
             overflow: hidden;
-            /* 將字體更換為新細明體 */
             font-family: 'PMingLiU', '新細明體', serif;
             background-color: var(--bg-sky);
             overscroll-behavior: none;
@@ -84,7 +83,50 @@
             z-index: 10;
         }
 
-        /* 標誌與裝飾 */
+        /* --- 棉花糖雲朵樣式開始 --- */
+        .cloud {
+            position: absolute;
+            background: #fff;
+            width: 100px;
+            height: 35px;
+            border-radius: 50px; /* 底部長橢圓 */
+            opacity: 0.95;
+            animation: floatCloud 25s linear infinite;
+            box-shadow: 0 4px 5px rgba(0,0,0,0.05);
+        }
+
+        /* 製作蓬鬆感 - 第一球 */
+        .cloud::after {
+            content: '';
+            position: absolute;
+            width: 45px; height: 45px;
+            background: #fff;
+            border-radius: 50%;
+            top: -22px; left: 12px;
+        }
+
+        /* 製作蓬鬆感 - 第二球 */
+        .cloud::before {
+            content: '';
+            position: absolute;
+            width: 35px; height: 35px;
+            background: #fff;
+            border-radius: 50%;
+            top: -15px; left: 48px;
+        }
+
+        .c1 { transform: scale(1.3); top: 15%; left: -150px; }
+        .c2 { transform: scale(0.9); top: 25%; left: -100px; animation-delay: 9s; }
+        
+        @keyframes floatCloud { 
+            0% { transform: translateX(-150px) scale(var(--s, 1)); }
+            100% { transform: translateX(120vw) scale(var(--s, 1)); } 
+        }
+        /* 修正動畫讓縮放生效 */
+        .c1 { --s: 1.3; }
+        .c2 { --s: 0.9; }
+        /* --- 棉花糖雲朵樣式結束 --- */
+
         .parking-sign {
             position: absolute;
             bottom: calc(35% + 55px);
@@ -126,17 +168,6 @@
             border-bottom: 2px solid #90A4AE;
             z-index: 11;
         }
-
-        .cloud {
-            position: absolute;
-            background: #fff;
-            border-radius: 50%;
-            opacity: 0.8;
-            animation: floatCloud 25s linear infinite;
-        }
-        .c1 { width: 100px; height: 40px; top: 15%; left: -100px; }
-        .c2 { width: 80px; height: 30px; top: 25%; left: -80px; animation-delay: 8s; }
-        @keyframes floatCloud { 100% { transform: translateX(120vw); } }
 
         .gate-assembly {
             position: absolute;
@@ -259,7 +290,6 @@
             margin-top: 25px; cursor: pointer; font-weight: bold; color: #333;
             animation: pulse 1s infinite alternate;
         }
-        @keyframes pulse { to { transform: scale(1.05); } }
     </style>
 </head>
 <body>
@@ -283,8 +313,6 @@
             <div class="cloud c2"></div>
             <div class="curb"></div>
             <div class="road-markings"></div>
-            
-            <!-- 停車 P 標誌 -->
             <div class="parking-sign">P</div>
 
             <div class="car-container" id="car">
@@ -307,9 +335,7 @@
     </div>
 
     <script>
-        /**
-         * 兒歌音效引擎
-         */
+        // 音效引擎保持不變
         const AudioSys = {
             ctx: null, masterGain: null, bgmGain: null, sfxGain: null, muted: true,
             isPlaying: false, nextNoteTime: 0.0, step: 0, tempo: 145,
@@ -475,9 +501,6 @@
             }
         };
 
-        /**
-         * 遊戲邏輯
-         */
         const Game = {
             score: 0, targets: [], filled: [], isAnimating: false, isSoundOn: false,
             carStyles: [
@@ -491,7 +514,6 @@
                 slots: document.getElementById('slots-container'), pad: document.getElementById('numbers-pad'),
                 score: document.getElementById('score'), bgmBtn: document.getElementById('bgm-btn')
             },
-
             init: function() {
                 this.dom.bgmBtn.addEventListener('click', () => {
                     this.isSoundOn = !this.isSoundOn; AudioSys.toggleSound(this.isSoundOn);
@@ -499,7 +521,6 @@
                 });
                 this.startLevel();
             },
-
             startLevel: function() {
                 this.isAnimating = true; this.filled = [false, false, false];
                 this.targets = Array.from({length: 3}, () => Math.floor(Math.random()*10));
@@ -514,7 +535,6 @@
                     setTimeout(() => { this.dom.car.classList.remove('car-shaking'); this.isAnimating = false; }, 1500);
                 }, 100);
             },
-
             renderUI: function() {
                 this.dom.slots.innerHTML = '';
                 this.targets.forEach((num, idx) => {
@@ -527,7 +547,6 @@
                     el.onpointerdown = Drag.start; this.dom.pad.appendChild(el);
                 });
             },
-
             playWinSequence: function() {
                 this.isAnimating = true; const slots = document.querySelectorAll('.slot');
                 setTimeout(() => { this.speakSlot(slots[0], this.targets[0]); }, 500);
@@ -549,8 +568,13 @@
 
         const Drag = {
             current: null, clone: null,
+            isDragging: false, // 這裡加入鎖定旗標，禁止多點拖曳
             start: function(e) {
-                if(Game.isAnimating) return; const el = e.target; el.setPointerCapture(e.pointerId);
+                // 如果正在動畫中，或是已經有一個拖曳進行中，就停止
+                if(Game.isAnimating || Drag.isDragging) return;
+                
+                Drag.isDragging = true; // 鎖定
+                const el = e.target; el.setPointerCapture(e.pointerId);
                 Drag.current = el; Drag.clone = el.cloneNode(true); Drag.clone.className = 'dragging';
                 Drag.clone.style.left = (e.clientX - 30) + 'px'; Drag.clone.style.top = (e.clientY - 60) + 'px';
                 document.body.appendChild(Drag.clone); el.style.opacity = '0.3';
@@ -570,6 +594,7 @@
                 });
                 if(!hit) AudioSys.sfxWrong(); else if(Game.filled.every(x=>x)) Game.playWinSequence();
                 Drag.clone.remove(); el.style.opacity = '1'; el.onpointermove = el.onpointerup = null;
+                Drag.isDragging = false; // 解除鎖定
             }
         };
 
@@ -582,3 +607,4 @@
     </script>
 </body>
 </html>
+
