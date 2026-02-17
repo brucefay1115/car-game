@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>小小停車場：數字大冒險</title>
+    <style>
+        :root {
+            --bg-sky: #87CEEB;
+            --bg-road: #546E7A;
+            --primary-color: #FFD700;
+            --success-color: #4CAF50;
+            --slot-border: #666;
+            --highlight-color: #FF4081;
+            --safe-area-bottom: env(safe-area-inset-bottom);
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            /* 將字體更換為新細明體 */
+            font-family: 'PMingLiU', '新細明體', serif;
+            background-color: var(--bg-sky);
+            overscroll-behavior: none;
+            touch-action: none;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .dashboard {
+            padding: 10px 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.9);
+            border-bottom: 3px solid #ddd;
+            z-index: 50;
+            height: 60px;
+        }
+
+        .score-box {
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #333;
+            background: #fff;
+            padding: 5px 15px;
+            border-radius: 20px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .controls button {
+            background: #fff;
+            border: 2px solid #ccc;
+            border-radius: 50%;
+            width: 40px; height: 40px;
+            font-size: 1.2rem;
+            cursor: pointer;
+            margin-left: 10px;
+            transition: transform 0.1s;
+        }
+
+        .scene-area {
+            flex: 1;
+            position: relative;
+            background: linear-gradient(to bottom, var(--bg-sky) 65%, var(--bg-road) 65%);
+            overflow: hidden;
+            z-index: 10;
+        }
+
+        /* 標誌與裝飾 */
+        .parking-sign {
+            position: absolute;
+            bottom: calc(35% + 55px);
+            right: 12%;
+            background: #1E90FF; color: white;
+            width: 44px; height: 44px;
+            display: flex; justify-content: center; align-items: center;
+            font-weight: bold; font-size: 26px;
+            border: 3px solid white; border-radius: 6px;
+            z-index: 14;
+            box-shadow: 3px 3px 8px rgba(0,0,0,0.2);
+        }
+        .parking-sign::after {
+            content: '';
+            position: absolute;
+            bottom: -55px;
+            left: 50%; transform: translateX(-50%);
+            width: 6px; height: 55px;
+            background: #555;
+            border-radius: 0 0 2px 2px;
+        }
+
+        .road-markings {
+            position: absolute;
+            bottom: 12%;
+            left: 0;
+            width: 100%;
+            height: 0;
+            border-top: 8px dashed rgba(255, 255, 255, 0.7);
+            z-index: 11;
+        }
+        .curb {
+            position: absolute;
+            top: 65%;
+            left: 0;
+            width: 100%;
+            height: 10px;
+            background: #CFD8DC;
+            border-bottom: 2px solid #90A4AE;
+            z-index: 11;
+        }
+
+        .cloud {
+            position: absolute;
+            background: #fff;
+            border-radius: 50%;
+            opacity: 0.8;
+            animation: floatCloud 25s linear infinite;
+        }
+        .c1 { width: 100px; height: 40px; top: 15%; left: -100px; }
+        .c2 { width: 80px; height: 30px; top: 25%; left: -80px; animation-delay: 8s; }
+        @keyframes floatCloud { 100% { transform: translateX(120vw); } }
+
+        .gate-assembly {
+            position: absolute;
+            bottom: 25%;
+            left: 68%;
+            z-index: 20;
+        }
+        .gate-post {
+            width: 20px; height: 100px;
+            background: linear-gradient(90deg, #444, #222);
+            position: absolute;
+            bottom: 0; right: 0;
+            border-radius: 5px 5px 0 0;
+        }
+        .gate-arm {
+            width: 190px; height: 14px;
+            background: repeating-linear-gradient(90deg, #fff, #fff 20px, #d32f2f 20px, #d32f2f 40px);
+            position: absolute;
+            bottom: 70px;
+            right: 10px;
+            transform-origin: right center;
+            transform: rotate(0deg);
+            border-radius: 5px;
+            box-shadow: 0 4px 5px rgba(0,0,0,0.3);
+            transition: transform 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .car-container {
+            position: absolute;
+            bottom: 23%;
+            left: 0;
+            width: 140px; height: 70px;
+            z-index: 15;
+            transform: translateX(-150%);
+            transition: transform 1.5s ease-out;
+        }
+        .car-body {
+            position: absolute; bottom: 12px; width: 100%; height: 38px;
+            background: var(--car-color, #FF5252);
+            border-radius: 10px 10px 6px 6px;
+        }
+        .car-top {
+            position: absolute; bottom: 50px; left: var(--top-left, 18px); width: var(--top-width, 75px); height: var(--top-height, 26px);
+            background: var(--car-top-color, #FF5252); border-radius: var(--top-radius, 15px 15px 0 0);
+        }
+        .car-window {
+            position: absolute; bottom: 50px; left: calc(var(--top-left, 18px) + 6px); width: calc(var(--top-width, 75px) - 12px); height: calc(var(--top-height, 26px) - 4px);
+            background: var(--car-window, #B3E5FC); border-radius: var(--top-radius, 15px 15px 0 0);
+        }
+        .wheel {
+            position: absolute; bottom: 0; width: 28px; height: 28px;
+            background: #222; border-radius: 50%; border: 3px solid #ddd;
+        }
+        .w-f { right: 25px; } .w-b { left: 25px; }
+
+        .car-enter { transform: translateX(calc(35vw - 70px)) !important; }
+        .car-exit { transform: translateX(120vw) !important; transition: transform 2s ease-in !important; }
+        .car-shaking { animation: carBounce 0.2s infinite alternate; }
+        @keyframes carBounce { from { margin-bottom: 0; } to { margin-bottom: 2px; } }
+
+        .game-ui {
+            background: #fff;
+            padding: 10px 10px calc(20px + var(--safe-area-bottom)) 10px;
+            border-radius: 25px 25px 0 0;
+            box-shadow: 0 -10px 30px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            z-index: 40;
+        }
+
+        .slots-container { display: flex; justify-content: center; gap: 12px; }
+        .slot {
+            width: 75px; height: 75px;
+            border: 3px dashed var(--slot-border);
+            border-radius: 16px;
+            background: #f8f8f8;
+            display: flex; justify-content: center; align-items: center;
+            font-size: 2.8rem; color: #888;
+            transition: all 0.3s;
+        }
+        .slot.filled {
+            border-style: solid; border-color: var(--success-color);
+            background: #E8F5E9; color: var(--success-color);
+            transform: scale(1.05);
+        }
+        .slot.speaking {
+            border-color: var(--highlight-color); background: #FFF0F5; color: var(--highlight-color);
+            transform: scale(1.15); z-index: 100;
+        }
+
+        .numbers-pad { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+        .number-card {
+            width: 58px; height: 58px;
+            background: white; border: 2px solid #eee; border-radius: 50%;
+            display: flex; justify-content: center; align-items: center;
+            font-size: 2rem; font-weight: bold; color: #333;
+            box-shadow: 0 4px 0 #ddd; touch-action: none;
+        }
+
+        .dragging {
+            position: fixed; z-index: 9999;
+            transform: scale(1.2); pointer-events: none;
+            background: #FFF9C4; border: 2px solid #FBC02D;
+            border-radius: 50%; width: 60px; height: 60px;
+            display: flex; justify-content: center; align-items: center;
+            font-size: 2.2rem; font-weight: bold;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+        }
+
+        #start-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85);
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            z-index: 1000; color: white; backdrop-filter: blur(5px);
+        }
+        .start-btn {
+            padding: 15px 50px; font-size: 1.8rem;
+            background: var(--primary-color); border: none; border-radius: 50px;
+            margin-top: 25px; cursor: pointer; font-weight: bold; color: #333;
+            animation: pulse 1s infinite alternate;
+        }
+        @keyframes pulse { to { transform: scale(1.05); } }
+    </style>
+</head>
+<body>
+
+    <div id="start-overlay">
+        <h1>🚗 小小停車場</h1>
+        <p>點擊開始，開啟音樂與語音喔！</p>
+        <button class="start-btn" id="start-game-btn">出發 GO! ▶</button>
+    </div>
+
+    <div id="game-container">
+        <div class="dashboard">
+            <div class="score-box">⭐ <span id="score">0</span></div>
+            <div class="controls">
+                <button id="bgm-btn">🔇</button>
+            </div>
+        </div>
+
+        <div class="scene-area">
+            <div class="cloud c1"></div>
+            <div class="cloud c2"></div>
+            <div class="curb"></div>
+            <div class="road-markings"></div>
+            
+            <!-- 停車 P 標誌 -->
+            <div class="parking-sign">P</div>
+
+            <div class="car-container" id="car">
+                <div class="car-top"></div>
+                <div class="car-window"></div>
+                <div class="car-body"></div>
+                <div class="wheel w-f"></div>
+                <div class="wheel w-b"></div>
+            </div>
+            <div class="gate-assembly">
+                <div class="gate-post"></div>
+                <div class="gate-arm" id="gate-arm"></div>
+            </div>
+        </div>
+
+        <div class="game-ui">
+            <div class="slots-container" id="slots-container"></div>
+            <div class="numbers-pad" id="numbers-pad"></div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * 兒歌音效引擎
+         */
+        const AudioSys = {
+            ctx: null, masterGain: null, bgmGain: null, sfxGain: null, muted: true,
+            isPlaying: false, nextNoteTime: 0.0, step: 0, tempo: 145,
+            lookahead: 25.0, scheduleAheadTime: 0.12, timerID: null,
+            synth: window.speechSynthesis, voices: [],
+            NOTES: {
+                C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, A4: 440.00, B4: 493.88,
+                C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880.00,
+                C3: 130.81, D3: 146.83, E3: 164.81, F3: 174.61, G3: 196.00, A3: 220.00
+            },
+            melody16: ['E5', null, 'G5', null, 'A5', null, 'G5', null, 'E5', null, 'D5', null, 'C5', null, 'D5', null],
+            bass16: ['C3', null, null, null, 'F3', null, null, null, 'G3', null, null, null, 'C3', null, null, null],
+            chordRoots16: ['C4', null, null, null, 'F4', null, null, null, 'G4', null, null, null, 'C4', null, null, null],
+            drum16: {
+                kick:  [1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0],
+                hat:   [0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,0],
+                clap:  [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0]
+            },
+
+            init: function() {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (!this.ctx) this.ctx = new AC();
+                this.masterGain = this.ctx.createGain();
+                this.masterGain.gain.value = 0;
+                this.masterGain.connect(this.ctx.destination);
+                this.bgmGain = this.ctx.createGain();
+                this.bgmGain.gain.value = 0.22;
+                this.sfxGain = this.ctx.createGain();
+                this.sfxGain.gain.value = 1.0;
+                this.sfxGain.connect(this.masterGain);
+                this.bgmFilter = this.ctx.createBiquadFilter();
+                this.bgmFilter.type = 'lowpass'; this.bgmFilter.frequency.value = 2400; this.bgmFilter.Q.value = 0.6;
+                this.bgmGain.connect(this.bgmFilter); this.bgmFilter.connect(this.masterGain);
+                this.delay = this.ctx.createDelay(0.25); this.delay.delayTime.value = 0.12;
+                this.delayGain = this.ctx.createGain(); this.delayGain.gain.value = 0.12;
+                this.bgmFilter.connect(this.delay); this.delay.connect(this.delayGain); this.delayGain.connect(this.masterGain);
+                if (this.synth) { this.voices = this.synth.getVoices(); this.synth.onvoiceschanged = () => { this.voices = this.synth.getVoices(); }; }
+            },
+
+            toggleSound: function(on) {
+                if (!this.ctx) return;
+                this.muted = !on;
+                const now = this.ctx.currentTime;
+                this.masterGain.gain.cancelScheduledValues(now);
+                if (on) { this.masterGain.gain.linearRampToValueAtTime(1.0, now + 0.08); } 
+                else { this.masterGain.gain.linearRampToValueAtTime(0.0, now + 0.08); if (this.synth) this.synth.cancel(); }
+            },
+
+            startBGM: function() {
+                if (!this.ctx) return;
+                if (this.ctx.state === 'suspended') this.ctx.resume();
+                if (this.isPlaying) return;
+                this.isPlaying = true; this.step = 0; this.nextNoteTime = this.ctx.currentTime + 0.1;
+                this.scheduler();
+            },
+
+            scheduler: function() {
+                if (!this.isPlaying) return;
+                while (this.nextNoteTime < this.ctx.currentTime + this.scheduleAheadTime) { this.scheduleStep(this.step, this.nextNoteTime); this.nextStep(); }
+                this.timerID = window.setTimeout(() => this.scheduler(), this.lookahead);
+            },
+
+            nextStep: function() {
+                const stepLen = (60.0 / this.tempo) / 4;
+                this.nextNoteTime += stepLen; this.step = (this.step + 1) % 16;
+            },
+
+            playTone: function({freq, type='sine', time, dur=0.12, gain=0.2, out, attack=0.01, release=0.09}) {
+                const osc = this.ctx.createOscillator(); const g = this.ctx.createGain();
+                osc.type = type; osc.frequency.setValueAtTime(freq, time);
+                g.gain.setValueAtTime(0.0001, time); g.gain.linearRampToValueAtTime(gain, time + attack);
+                g.gain.exponentialRampToValueAtTime(0.0001, time + dur + release);
+                osc.connect(g); g.connect(out); osc.start(time); osc.stop(time + dur + release + 0.02);
+            },
+
+            playLead: function(note, time) {
+                const f = this.NOTES[note]; if (!f) return;
+                this.playTone({ freq: f, type: 'triangle', time, dur: 0.11, gain: 0.18, out: this.bgmGain });
+            },
+
+            playChord: function(rootNote, time) {
+                const root = this.NOTES[rootNote]; if (!root) return;
+                const third = root * Math.pow(2, 4/12); const fifth = root * Math.pow(2, 7/12);
+                this.playTone({ freq: root,  type:'triangle', time, dur: 0.32, gain:0.06, out:this.bgmGain, attack:0.02, release:0.20 });
+                this.playTone({ freq: third, type:'triangle', time, dur: 0.32, gain:0.05, out:this.bgmGain, attack:0.02, release:0.20 });
+            },
+
+            playBass: function(note, time) {
+                const f = this.NOTES[note]; if (!f) return;
+                this.playTone({ freq: f, type: 'sine', time, dur: 0.18, gain: 0.16, out: this.bgmGain });
+            },
+
+            playKick: function(time) {
+                const osc = this.ctx.createOscillator(); const g = this.ctx.createGain();
+                osc.type = 'sine'; osc.frequency.setValueAtTime(140, time); osc.frequency.exponentialRampToValueAtTime(55, time + 0.08);
+                g.gain.setValueAtTime(0.0001, time); g.gain.linearRampToValueAtTime(0.35, time + 0.005);
+                g.gain.exponentialRampToValueAtTime(0.0001, time + 0.11);
+                osc.connect(g); g.connect(this.bgmGain); osc.start(time); osc.stop(time + 0.13);
+            },
+
+            playHat: function(time) {
+                const bufferSize = this.ctx.sampleRate * 0.03; const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0); for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1);
+                const noise = this.ctx.createBufferSource(); noise.buffer = buffer;
+                const hp = this.ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 6500;
+                const g = this.ctx.createGain(); g.gain.setValueAtTime(0.0001, time); g.gain.linearRampToValueAtTime(0.08, time + 0.005);
+                g.gain.exponentialRampToValueAtTime(0.0001, time + 0.03);
+                noise.connect(hp); hp.connect(g); g.connect(this.bgmGain); noise.start(time); noise.stop(time + 0.04);
+            },
+
+            playClap: function(time) {
+                const bufferSize = this.ctx.sampleRate * 0.04; const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0); for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1);
+                const noise = this.ctx.createBufferSource(); noise.buffer = buffer;
+                const bp = this.ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2000;
+                const g = this.ctx.createGain(); g.gain.setValueAtTime(0.0001, time); g.gain.linearRampToValueAtTime(0.12, time + 0.005);
+                g.gain.exponentialRampToValueAtTime(0.0001, time + 0.06);
+                noise.connect(bp); bp.connect(g); g.connect(this.bgmGain); noise.start(time); noise.stop(time + 0.07);
+            },
+
+            scheduleStep: function(step, time) {
+                if (this.chordRoots16[step]) this.playChord(this.chordRoots16[step], time);
+                if (this.bass16[step]) this.playBass(this.bass16[step], time);
+                if (this.melody16[step]) this.playLead(this.melody16[step], time);
+                if (this.drum16.kick[step]) this.playKick(time);
+                if (this.drum16.hat[step])  this.playHat(time);
+                if (this.drum16.clap[step]) this.playClap(time);
+            },
+
+            sfxCorrect: function() {
+                const t = this.ctx.currentTime;
+                this.playTone({freq: 523.25, time: t, out: this.sfxGain, dur: 0.1});
+                this.playTone({freq: 659.25, time: t+0.1, out: this.sfxGain, dur: 0.1});
+                this.playTone({freq: 783.99, time: t+0.2, out: this.sfxGain, dur: 0.18});
+            },
+            sfxWrong: function() {
+                const t = this.ctx.currentTime;
+                this.playTone({freq: 150, type: 'sawtooth', time: t, out: this.sfxGain, dur: 0.18});
+                this.playTone({freq: 110, type: 'sawtooth', time: t+0.1, out: this.sfxGain, dur: 0.18});
+            },
+            sfxGate: function() {
+                const t = this.ctx.currentTime;
+                this.playTone({freq: 300, type: 'square', time: t, out: this.sfxGain, dur: 0.08});
+                this.playTone({freq: 450, type: 'square', time: t+0.1, out: this.sfxGain, dur: 0.15});
+            },
+            sfxEngine: function() {
+                const t = this.ctx.currentTime; const osc = this.ctx.createOscillator(); const g = this.ctx.createGain();
+                osc.type = 'sawtooth'; osc.frequency.setValueAtTime(70, t); osc.frequency.linearRampToValueAtTime(140, t + 1.0);
+                g.gain.setValueAtTime(0.18, t); g.gain.linearRampToValueAtTime(0.0001, t + 1.0);
+                osc.connect(g); g.connect(this.sfxGain); osc.start(t); osc.stop(t + 1.05);
+            },
+
+            unlockSpeech: function() { if (this.synth) this.synth.speak(new SpeechSynthesisUtterance('')); },
+
+            speak: function(text) {
+                if (!this.synth || this.muted) return;
+                this.synth.cancel();
+                const u = new SpeechSynthesisUtterance(text.toString());
+                u.lang = 'zh-TW'; u.rate = 1.0; u.pitch = 1.15;
+                const zhVoice = this.voices.find(v => v.lang.includes('zh-TW')) || this.voices.find(v => v.lang.includes('zh'));
+                if (zhVoice) u.voice = zhVoice;
+                this.synth.speak(u);
+            }
+        };
+
+        /**
+         * 遊戲邏輯
+         */
+        const Game = {
+            score: 0, targets: [], filled: [], isAnimating: false, isSoundOn: false,
+            carStyles: [
+                { vars: { '--car-color': '#78909C', '--car-top-color': '#78909C', '--top-height': '32px', '--top-width': '85px', '--top-left': '12px', '--top-radius': '12px 20px 0 0' } },
+                { vars: { '--car-color': '#FBC02D', '--car-top-color': '#FBC02D', '--top-height': '26px', '--top-width': '75px', '--top-left': '20px', '--top-radius': '15px 15px 0 0' } },
+                { vars: { '--car-color': '#4CAF50', '--car-top-color': '#4CAF50', '--top-height': '35px', '--top-width': '120px', '--top-left': '5px', '--top-radius': '8px 8px 0 0' } },
+                { vars: { '--car-color': '#FF7043', '--car-top-color': '#FF7043', '--top-height': '38px', '--top-width': '130px', '--top-left': '2px', '--top-radius': '10px 10px 0 0' } }
+            ],
+            dom: {
+                car: document.getElementById('car'), gateArm: document.getElementById('gate-arm'),
+                slots: document.getElementById('slots-container'), pad: document.getElementById('numbers-pad'),
+                score: document.getElementById('score'), bgmBtn: document.getElementById('bgm-btn')
+            },
+
+            init: function() {
+                this.dom.bgmBtn.addEventListener('click', () => {
+                    this.isSoundOn = !this.isSoundOn; AudioSys.toggleSound(this.isSoundOn);
+                    this.dom.bgmBtn.textContent = this.isSoundOn ? '🎵' : '🔇';
+                });
+                this.startLevel();
+            },
+
+            startLevel: function() {
+                this.isAnimating = true; this.filled = [false, false, false];
+                this.targets = Array.from({length: 3}, () => Math.floor(Math.random()*10));
+                this.dom.gateArm.style.transform = 'rotate(0deg)';
+                this.dom.car.style.transition = 'none'; this.dom.car.classList.remove('car-enter', 'car-exit', 'car-shaking');
+                void this.dom.car.offsetWidth; this.dom.car.style.transition = '';
+                const style = this.carStyles[Math.floor(Math.random() * this.carStyles.length)];
+                for (const [key, value] of Object.entries(style.vars)) { this.dom.car.style.setProperty(key, value); }
+                this.renderUI();
+                setTimeout(() => {
+                    AudioSys.sfxEngine(); this.dom.car.classList.add('car-shaking', 'car-enter');
+                    setTimeout(() => { this.dom.car.classList.remove('car-shaking'); this.isAnimating = false; }, 1500);
+                }, 100);
+            },
+
+            renderUI: function() {
+                this.dom.slots.innerHTML = '';
+                this.targets.forEach((num, idx) => {
+                    const el = document.createElement('div'); el.className = 'slot'; el.dataset.idx = idx; el.dataset.val = num;
+                    el.innerHTML = `<span style="opacity:0.4;">${num}</span>`; this.dom.slots.appendChild(el);
+                });
+                this.dom.pad.innerHTML = '';
+                [0,1,2,3,4,5,6,7,8,9].forEach(num => {
+                    const el = document.createElement('div'); el.className = 'number-card'; el.textContent = num; el.dataset.val = num;
+                    el.onpointerdown = Drag.start; this.dom.pad.appendChild(el);
+                });
+            },
+
+            playWinSequence: function() {
+                this.isAnimating = true; const slots = document.querySelectorAll('.slot');
+                setTimeout(() => { this.speakSlot(slots[0], this.targets[0]); }, 500);
+                setTimeout(() => { this.speakSlot(slots[1], this.targets[1]); }, 1500);
+                setTimeout(() => { this.speakSlot(slots[2], this.targets[2]); }, 2500);
+                setTimeout(() => {
+                    slots.forEach(s => s.classList.remove('speaking')); AudioSys.sfxGate(); this.dom.gateArm.style.transform = 'rotate(85deg)';
+                    setTimeout(() => {
+                        AudioSys.sfxEngine(); this.dom.car.classList.add('car-shaking', 'car-exit');
+                        setTimeout(() => { this.score++; this.dom.score.textContent = this.score; this.startLevel(); }, 2200);
+                    }, 800);
+                }, 3500);
+            },
+            speakSlot: function(el, num) {
+                document.querySelectorAll('.slot').forEach(s => s.classList.remove('speaking'));
+                el.classList.add('speaking'); AudioSys.speak(num);
+            }
+        };
+
+        const Drag = {
+            current: null, clone: null,
+            start: function(e) {
+                if(Game.isAnimating) return; const el = e.target; el.setPointerCapture(e.pointerId);
+                Drag.current = el; Drag.clone = el.cloneNode(true); Drag.clone.className = 'dragging';
+                Drag.clone.style.left = (e.clientX - 30) + 'px'; Drag.clone.style.top = (e.clientY - 60) + 'px';
+                document.body.appendChild(Drag.clone); el.style.opacity = '0.3';
+                el.onpointermove = Drag.move; el.onpointerup = Drag.end;
+            },
+            move: function(e) { if(Drag.clone) { Drag.clone.style.left = (e.clientX - 30) + 'px'; Drag.clone.style.top = (e.clientY - 60) + 'px'; } },
+            end: function(e) {
+                const el = Drag.current; const val = parseInt(el.dataset.val); let hit = false;
+                document.querySelectorAll('.slot').forEach(slot => {
+                    if(Game.filled[slot.dataset.idx]) return; const r = slot.getBoundingClientRect();
+                    if(e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom) {
+                        if(parseInt(slot.dataset.val) === val) {
+                            hit = true; Game.filled[slot.dataset.idx] = true; slot.classList.add('filled'); slot.innerHTML = val;
+                            AudioSys.speak(val); setTimeout(() => AudioSys.sfxCorrect(), 400);
+                        }
+                    }
+                });
+                if(!hit) AudioSys.sfxWrong(); else if(Game.filled.every(x=>x)) Game.playWinSequence();
+                Drag.clone.remove(); el.style.opacity = '1'; el.onpointermove = el.onpointerup = null;
+            }
+        };
+
+        document.getElementById('start-game-btn').addEventListener('click', () => {
+            AudioSys.init(); AudioSys.unlockSpeech(); AudioSys.startBGM();
+            Game.isSoundOn = true; AudioSys.toggleSound(true);
+            document.getElementById('bgm-btn').textContent = '🎵';
+            document.getElementById('start-overlay').style.display = 'none'; Game.init();
+        });
+    </script>
+</body>
+</html>
